@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block title %}Dashboard · AKASH ACADEMY{% endblock %}
+{% block content %}
+<header class="topbar"><div><p class="eyebrow">OVERVIEW</p><h1>Good day, {{ session.get('full_name') }} 👋</h1><p class="muted">Here is what's happening at your academy.</p></div><span class="date-pill">{{ now_date if now_date else '' }}</span></header>
+<section class="stat-grid">
+  {% if session.get('role') != 'student' %}
+  <article class="stat-card"><span class="stat-icon blue">♙</span><p>Total students</p><strong>{{ stats.students }}</strong><small>Registered learners</small></article>
+  <article class="stat-card"><span class="stat-icon purple">♧</span><p>Teachers</p><strong>{{ stats.teachers }}</strong><small>Teaching accounts</small></article>
+  <article class="stat-card"><span class="stat-icon green">✓</span><p>Present today</p><strong>{{ stats.today_present }}</strong><small>Attendance marked present</small></article>
+  <article class="stat-card"><span class="stat-icon amber">₹</span><p>Fees collected</p><strong>₹{{ '%.2f'|format(stats.fees) }}</strong><small>Total recorded payments</small></article>
+  {% else %}
+  <article class="stat-card"><span class="stat-icon blue">▤</span><p>Learning materials</p><strong>{{ stats.resources }}</strong><small>Available resources</small></article>
+  <article class="stat-card"><span class="stat-icon purple">◉</span><p>Announcements</p><strong>{{ stats.announcements }}</strong><small>Academy updates</small></article>
+  {% endif %}
+</section>
+<div class="content-grid">
+  <section class="panel"><div class="panel-head"><div><p class="eyebrow">LATEST UPDATES</p><h2>Announcements</h2></div><a class="text-link" href="{{ url_for('announcements') }}">View all →</a></div>
+  {% for item in announcements %}<div class="announcement"><span class="announcement-dot"></span><div><b>{{ item.title }}</b><p>{{ item.message }}</p><small>{{ item.created_at }}</small></div></div>{% else %}<div class="empty">No announcements yet.</div>{% endfor %}
+  </section>
+  <section class="panel quick-panel"><p class="eyebrow">GET STARTED</p><h2>Quick actions</h2>
+    {% if session.get('role') in ['admin','teacher'] %}
+    <a class="quick-link" href="{{ url_for('students') }}">＋ <span><b>Manage students</b><small>View and register learners</small></span> →</a>
+    <a class="quick-link" href="{{ url_for('attendance') }}">✓ <span><b>Mark attendance</b><small>Record today's attendance</small></span> →</a>
+    <a class="quick-link" href="{{ url_for('fees') }}">₹ <span><b>Record a fee</b><small>Track student payments</small></span> →</a>
+    {% endif %}
+    <a class="quick-link" href="{{ url_for('learning') }}">▤ <span><b>Learning materials</b><small>Open notes and resources</small></span> →</a>
+    <a class="quick-link" href="{{ url_for('announcements') }}">◉ <span><b>Announcements</b><small>Read academy updates</small></span> →</a>
+  </section>
+</div>
+{% endblock %}

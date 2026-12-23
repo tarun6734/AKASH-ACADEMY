@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Attendance · AKASH ACADEMY{% endblock %}
+{% block content %}
+<header class="page-head"><div><p class="eyebrow">DAILY RECORDS</p><h1>Attendance</h1><p class="muted">Mark each student's attendance for a selected date.</p></div></header>
+<section class="panel"><form method="get" class="inline-form"><label>Attendance date<input type="date" name="attendance_date" value="{{ selected_date }}"></label><button class="btn secondary">Load date</button></form>
+<form method="post"><input type="hidden" name="attendance_date" value="{{ selected_date }}">
+<div class="table-wrap"><table><thead><tr><th>Student</th><th>Class / batch</th><th>Status</th></tr></thead><tbody>
+{% for s in students %}<tr><td><b>{{ s.name }}</b></td><td>{{ s.class_name }}</td><td><select name="student_{{ s.id }}"><option value="Present" {% if s.status == 'Present' %}selected{% endif %}>Present</option><option value="Absent" {% if s.status == 'Absent' %}selected{% endif %}>Absent</option></select></td></tr>{% else %}<tr><td colspan="3" class="empty">Add students before marking attendance.</td></tr>{% endfor %}
+</tbody></table></div>{% if students %}<button class="btn primary">Save attendance</button>{% endif %}</form></section>
+{% endblock %}

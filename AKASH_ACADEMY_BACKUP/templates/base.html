@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}AKASH ACADEMY{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% if session.get('user_id') %}
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-mark">A</span><span>AKASH <small>ACADEMY</small></span></a>
+    <div class="nav-label">WORKSPACE</div>
+    <a href="{{ url_for('dashboard') }}">▦ <span>Dashboard</span></a>
+    {% if session.get('role') in ['admin','teacher'] %}
+    <a href="{{ url_for('students') }}">♙ <span>Students</span></a>
+    <a href="{{ url_for('attendance') }}">✓ <span>Attendance</span></a>
+    <a href="{{ url_for('fees') }}">₹ <span>Fee management</span></a>
+    {% endif %}
+    <a href="{{ url_for('learning') }}">▤ <span>Learning materials</span></a>
+    <a href="{{ url_for('announcements') }}">◉ <span>Announcements</span></a>
+    <div class="sidebar-bottom">
+      <div class="user-chip"><div class="avatar">{{ session.get('full_name','A')[:1]|upper }}</div><div><b>{{ session.get('full_name') }}</b><small>{{ session.get('role')|title }}</small></div></div>
+      <a href="{{ url_for('logout') }}">↪ <span>Sign out</span></a>
+    </div>
+  </aside>
+  {% endif %}
+  <main class="{% if session.get('user_id') %}main{% else %}auth-main{% endif %}">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}<div class="flash-wrap">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+    {% if session.get('user_id') %}<footer>© {{ current_year }} AKASH ACADEMY · Learn. Grow. Succeed.</footer>{% endif %}
+  </main>
+</body>
+</html>

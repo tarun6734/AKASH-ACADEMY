@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Announcements · AKASH ACADEMY{% endblock %}
+{% block content %}
+<header class="page-head"><div><p class="eyebrow">ACADEMY NOTICEBOARD</p><h1>Announcements</h1><p class="muted">Important messages and updates for the academy.</p></div></header>
+{% if session.get('role') in ['admin','teacher'] %}<section class="panel form-panel"><h2>Publish an announcement</h2><form method="post" class="form"><label>Title<input name="title" required></label><label>Message<textarea name="message" rows="3" required></textarea></label><button class="btn primary">Publish announcement</button></form></section>{% endif %}
+<section class="panel">{% for a in announcements %}<article class="notice"><p class="eyebrow">{{ a.created_at }}</p><h2>{{ a.title }}</h2><p>{{ a.message }}</p></article>{% else %}<div class="empty">No announcements yet.</div>{% endfor %}</section>
+{% endblock %}

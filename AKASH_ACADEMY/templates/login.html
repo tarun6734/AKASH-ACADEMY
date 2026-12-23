@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Sign in · AKASH ACADEMY{% endblock %}
+{% block content %}
+<div class="auth-card">
+  <div class="auth-logo">A</div><p class="eyebrow">YOUR LEARNING SPACE</p><h1>AKASH ACADEMY</h1>
+  <p class="muted">Sign in to continue to your academy portal.</p>
+  <form method="post" class="form">
+    <label>Username<input name="username" required autocomplete="username" placeholder="Enter username"></label>
+    <label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Enter password"></label>
+    <button class="btn primary full">Sign in</button>
+  </form>
+  <p class="hint">First time here? The administrator can create the academy account from the setup screen.</p>
+</div>
+{% endblock %}

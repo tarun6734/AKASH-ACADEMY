@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Students · AKASH ACADEMY{% endblock %}
+{% block content %}
+<header class="page-head"><div><p class="eyebrow">ACADEMY DIRECTORY</p><h1>Students</h1><p class="muted">Manage learner records and student portal accounts.</p></div></header>
+{% if session.get('role') == 'admin' %}
+<section class="panel form-panel"><h2>Add a student</h2><form method="post" class="form-grid">
+<label>Student name<input name="name" required></label><label>Class / batch<input name="class_name" required placeholder="e.g. Class 10 - Maths"></label>
+<label>Phone number<input name="phone"></label><label>Parent / guardian<input name="guardian"></label>
+<label>Login username<input name="username" required></label><label>Temporary password<input name="password" type="password" minlength="8" required></label>
+<div class="form-actions"><button class="btn primary">Create student</button></div></form></section>
+{% endif %}
+<section class="panel"><div class="panel-head"><h2>Student directory</h2><span class="count">{{ students|length }} students</span></div>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Class / batch</th><th>Phone</th><th>Guardian</th><th>Joined</th></tr></thead><tbody>
+{% for s in students %}<tr><td><b>{{ s.name }}</b></td><td>{{ s.class_name }}</td><td>{{ s.phone or '—' }}</td><td>{{ s.guardian or '—' }}</td><td>{{ s.joined_on }}</td></tr>{% else %}<tr><td colspan="5" class="empty">No students added yet.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

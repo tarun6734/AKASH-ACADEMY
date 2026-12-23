@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}First-time setup · AKASH ACADEMY{% endblock %}
+{% block content %}
+<div class="auth-card">
+  <div class="auth-logo">A</div><p class="eyebrow">WELCOME TO</p><h1>AKASH ACADEMY</h1>
+  <p class="muted">Create your academy administrator account to get started.</p>
+  <form method="post" class="form">
+    <label>Administrator name<input name="full_name" required placeholder="Your full name"></label>
+    <label>Username<input name="username" required placeholder="Choose a username"></label>
+    <label>Password<input name="password" type="password" minlength="8" required placeholder="At least 8 characters"></label>
+    <button class="btn primary full">Create admin account</button>
+  </form>
+  <p class="hint">This setup page is available only until the first admin account is created.</p>
+</div>
+{% endblock %}

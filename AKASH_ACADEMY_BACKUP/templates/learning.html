@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Learning materials · AKASH ACADEMY{% endblock %}
+{% block content %}
+<header class="page-head"><div><p class="eyebrow">STUDY CENTRE</p><h1>Learning materials</h1><p class="muted">Share notes, presentations, worksheets and learning videos.</p></div></header>
+{% if session.get('role') in ['admin','teacher'] %}<section class="panel form-panel"><h2>Upload a resource</h2><form method="post" enctype="multipart/form-data" class="form-grid"><label>Resource title<input name="title" required placeholder="e.g. Algebra worksheet"></label><label>Choose file<input name="file" type="file" required></label><div class="form-actions"><button class="btn primary">Upload material</button></div></form><p class="hint">Allowed: PDF, images, video, text, Word and PowerPoint files. Maximum 30 MB.</p></section>{% endif %}
+<section class="panel"><div class="panel-head"><h2>Available resources</h2><span class="count">{{ resources|length }} files</span></div>
+{% for r in resources %}<a class="resource-row" href="{{ url_for('download_upload', filename=r.filename) }}"><span class="resource-icon">▤</span><span><b>{{ r.title }}</b><small>{{ r.filename }}</small></span><span class="text-link">Download ↓</span></a>{% else %}<div class="empty">No learning materials uploaded yet.</div>{% endfor %}
+</section>
+{% endblock %}

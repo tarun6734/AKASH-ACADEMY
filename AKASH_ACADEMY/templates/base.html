@@ -1,0 +1,151 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>{% block title %}AKASH ACADEMY{% endblock %}</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+    <meta name="theme-color" content="#101a33">
+</head>
+
+<body>
+
+{% if session.get('user_id') %}
+
+<button class="mobile-menu-btn" id="menuToggle"
+        type="button" aria-label="Toggle navigation"
+        aria-expanded="false">
+    ☰
+</button>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<aside class="sidebar" id="sidebar">
+
+    <a class="brand" href="{{ url_for('dashboard') }}">
+        <span class="brand-mark">A</span>
+        <span>
+            AKASH
+            <small>ACADEMY</small>
+        </span>
+    </a>
+
+    <div class="nav-label">MAIN MENU</div>
+
+    <a href="{{ url_for('dashboard') }}">
+        <span class="nav-icon">▦</span>
+        <span>Dashboard</span>
+    </a>
+
+    {% if session.get('role') in ['admin', 'teacher'] %}
+
+    <div class="nav-label">ACADEMY MANAGEMENT</div>
+
+    <a href="{{ url_for('students') }}">
+        <span class="nav-icon">♙</span>
+        <span>Students</span>
+    </a>
+
+    <a href="{{ url_for('attendance') }}">
+        <span class="nav-icon">✓</span>
+        <span>Attendance</span>
+    </a>
+
+    <a href="{{ url_for('fees') }}">
+        <span class="nav-icon">₹</span>
+        <span>Fee Management</span>
+    </a>
+
+    {% endif %}
+
+    <div class="nav-label">LEARNING</div>
+
+    <a href="{{ url_for('learning') }}">
+        <span class="nav-icon">▤</span>
+        <span>Learning Materials</span>
+    </a>
+
+    <a href="{{ url_for('announcements') }}">
+        <span class="nav-icon">◉</span>
+        <span>Announcements</span>
+    </a>
+
+    <div class="sidebar-bottom">
+
+        <div class="user-chip">
+            <div class="avatar">
+                {{ session.get('full_name', 'A')[:1]|upper }}
+            </div>
+
+            <div class="user-details">
+                <b>{{ session.get('full_name') }}</b>
+                <small>{{ session.get('role')|title }}</small>
+            </div>
+        </div>
+
+        <a href="{{ url_for('logout') }}" class="logout-link">
+            <span class="nav-icon">↪</span>
+            <span>Sign Out</span>
+        </a>
+
+    </div>
+
+</aside>
+
+{% endif %}
+
+<main class="{% if session.get('user_id') %}main{% else %}auth-main{% endif %}">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-wrap">
+            {% for category, message in messages %}
+                <div class="flash {{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+
+    {% if session.get('user_id') %}
+    <footer>
+        © {{ current_year }} AKASH ACADEMY · Learn. Grow. Succeed.
+    </footer>
+    {% endif %}
+
+</main>
+
+<script>
+const menuToggle = document.getElementById("menuToggle");
+const sidebar = document.getElementById("sidebar");
+const overlay = document.getElementById("sidebarOverlay");
+
+function closeMenu() {
+    sidebar?.classList.remove("sidebar-open");
+    overlay?.classList.remove("overlay-visible");
+    menuToggle?.setAttribute("aria-expanded", "false");
+}
+
+menuToggle?.addEventListener("click", () => {
+    const opened = sidebar.classList.toggle("sidebar-open");
+    overlay.classList.toggle("overlay-visible", opened);
+    menuToggle.setAttribute("aria-expanded", String(opened));
+});
+
+overlay?.addEventListener("click", closeMenu);
+
+sidebar?.querySelectorAll("a").forEach(link => {
+    link.addEventListener("click", closeMenu);
+});
+</script>
+
+</body>
+</html>
