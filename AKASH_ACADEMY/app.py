@@ -1,5 +1,13 @@
 import os
 import sqlite3
+try:
+    import psycopg
+except ImportError:
+    psycopg = None
+try:
+    import psycopg
+except ImportError:
+    psycopg = None
 from functools import wraps
 from datetime import date
 from pathlib import Path
@@ -12,6 +20,37 @@ DB_PATH = BASE_DIR / "database" / "akash_academy.db"
 UPLOAD_DIR = BASE_DIR / "uploads"
 ALLOWED_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "mp4", "txt", "doc", "docx", "ppt", "pptx"}
 
+
+class NeonConnection:
+    def __init__(self, connection):
+        self.connection = connection
+
+    def execute(self, query, params=()):
+        query = query.replace("?", "%s")
+        return self.connection.execute(query, params)
+
+    def commit(self):
+        self.connection.commit()
+
+    def rollback(self):
+        self.connection.rollback()
+
+    def close(self):
+        self.connection.close()
+
+class HybridRow(dict):
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return tuple(self.values())[key]
+        return super().__getitem__(key)
+
+
+def hybrid_row(cursor, row):
+    return HybridRow({
+        column.name: value
+        for column, value in zip(cursor.description, row)
+    })
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "change-this-development-key-before-deployment")
 app.config["MAX_CONTENT_LENGTH"] = 30 * 1024 * 1024
@@ -22,11 +61,21 @@ UPLOAD_DIR.mkdir(exist_ok=True)
 
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.row_factory = sqlite3.Row
-        g.db.execute("PRAGMA foreign_keys = ON")
-    return g.db
+        database_url = os.environ.get("DATABASE_URL")
 
+        if database_url and psycopg is not None:
+            connection = psycopg.connect(
+                database_url,
+                row_factory=hybrid_row
+            )
+            g.db = NeonConnection(connection)
+
+        else:
+            g.db = sqlite3.connect(DB_PATH)
+            g.db.row_factory = sqlite3.Row
+            g.db.execute("PRAGMA foreign_keys = ON")
+
+    return g.db
 @app.teardown_appcontext
 def close_db(error=None):
     db = g.pop("db", None)
@@ -34,59 +83,133 @@ def close_db(error=None):
         db.close()
 
 def init_db():
-    db = sqlite3.connect(DB_PATH)
-    db.executescript("""
-    CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT UNIQUE NOT NULL,
-        password_hash TEXT NOT NULL,
-        role TEXT NOT NULL CHECK(role IN ('admin','teacher','student')),
-        full_name TEXT NOT NULL,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP
-    );
-    CREATE TABLE IF NOT EXISTS students (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        class_name TEXT NOT NULL,
-        phone TEXT,
-        guardian TEXT,
-        joined_on TEXT DEFAULT CURRENT_DATE,
-        user_id INTEGER UNIQUE,
-        FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
-    );
-    CREATE TABLE IF NOT EXISTS attendance (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        student_id INTEGER NOT NULL,
-        attendance_date TEXT NOT NULL,
-        status TEXT NOT NULL CHECK(status IN ('Present','Absent')),
-        UNIQUE(student_id, attendance_date),
-        FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE
-    );
-    CREATE TABLE IF NOT EXISTS fees (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        student_id INTEGER NOT NULL,
-        amount REAL NOT NULL,
-        paid_on TEXT DEFAULT CURRENT_DATE,
-        note TEXT,
-        FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE
-    );
-    CREATE TABLE IF NOT EXISTS resources (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        title TEXT NOT NULL,
-        filename TEXT NOT NULL,
-        uploaded_by INTEGER,
-        uploaded_at TEXT DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY(uploaded_by) REFERENCES users(id) ON DELETE SET NULL
-    );
-    CREATE TABLE IF NOT EXISTS announcements (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        title TEXT NOT NULL,
-        message TEXT NOT NULL,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP
-    );
-    """)
-    db.commit()
-    db.close()
+    database_url = os.environ.get("DATABASE_URL")
+
+    if database_url and psycopg is not None:
+        db = psycopg.connect(database_url)
+        try:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS users (
+                    id SERIAL PRIMARY KEY,
+                    username TEXT UNIQUE NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    role TEXT NOT NULL CHECK(role IN ('admin','teacher','student')),
+                    full_name TEXT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS students (
+                    id SERIAL PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    class_name TEXT NOT NULL,
+                    phone TEXT,
+                    guardian TEXT,
+                    joined_on DATE DEFAULT CURRENT_DATE,
+                    user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL
+                )
+            """)
+
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS attendance (
+                    id SERIAL PRIMARY KEY,
+                    student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+                    attendance_date DATE NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('Present','Absent')),
+                    UNIQUE(student_id, attendance_date)
+                )
+            """)
+
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS fees (
+                    id SERIAL PRIMARY KEY,
+                    student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+                    amount DOUBLE PRECISION NOT NULL,
+                    paid_on DATE DEFAULT CURRENT_DATE,
+                    note TEXT
+                )
+            """)
+
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS resources (
+                    id SERIAL PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    filename TEXT NOT NULL,
+                    uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                    uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS announcements (
+                    id SERIAL PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+
+            db.commit()
+        finally:
+            db.close()
+
+    else:
+        db = sqlite3.connect(DB_PATH)
+        try:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT UNIQUE NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    role TEXT NOT NULL CHECK(role IN ('admin','teacher','student')),
+                    full_name TEXT NOT NULL,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS students (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    class_name TEXT NOT NULL,
+                    phone TEXT,
+                    guardian TEXT,
+                    joined_on TEXT DEFAULT CURRENT_DATE,
+                    user_id INTEGER UNIQUE,
+                    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
+                );
+                CREATE TABLE IF NOT EXISTS attendance (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    student_id INTEGER NOT NULL,
+                    attendance_date TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('Present','Absent')),
+                    UNIQUE(student_id, attendance_date),
+                    FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS fees (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    student_id INTEGER NOT NULL,
+                    amount REAL NOT NULL,
+                    paid_on TEXT DEFAULT CURRENT_DATE,
+                    note TEXT,
+                    FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS resources (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    title TEXT NOT NULL,
+                    filename TEXT NOT NULL,
+                    uploaded_by INTEGER,
+                    uploaded_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY(uploaded_by) REFERENCES users(id) ON DELETE SET NULL
+                );
+                CREATE TABLE IF NOT EXISTS announcements (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    title TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+            """)
+            db.commit()
+        finally:
+            db.close()
 
 init_db()
 
@@ -135,7 +258,7 @@ def setup():
                 db.commit()
                 flash("Admin account created. Please sign in.", "success")
                 return redirect(url_for("login"))
-            except sqlite3.IntegrityError:
+            except (sqlite3.IntegrityError, psycopg.IntegrityError):
                 flash("That username is already in use.", "error")
     return render_template("setup.html")
 
@@ -180,30 +303,42 @@ def dashboard():
 @login_required("admin", "teacher")
 def students():
     db = get_db()
+
     if request.method == "POST":
         if session["role"] != "admin":
             flash("Only an admin can add students.", "error")
             return redirect(url_for("students"))
+
         name = request.form.get("name", "").strip()
         class_name = request.form.get("class_name", "").strip()
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         phone = request.form.get("phone", "").strip()
         guardian = request.form.get("guardian", "").strip()
+
         if not name or not class_name or not username or len(password) < 8:
             flash("Fill all required fields. Student password must be at least 8 characters.", "error")
         else:
             try:
-                cur = db.execute("INSERT INTO users(username,password_hash,role,full_name) VALUES(?,?,?,?)",
-                                 (username, generate_password_hash(password), "student", name))
-                db.execute("INSERT INTO students(name,class_name,phone,guardian,user_id) VALUES(?,?,?,?,?)",
-                           (name, class_name, phone, guardian, cur.lastrowid))
+                cur = db.execute(
+                    "INSERT INTO users(username,password_hash,role,full_name) VALUES(?,?,?,?) RETURNING id",
+                    (username, generate_password_hash(password), "student", name)
+                )
+                new_user_id = cur.fetchone()["id"]
+
+                db.execute(
+                    "INSERT INTO students(name,class_name,phone,guardian,user_id) VALUES(?,?,?,?,?)",
+                    (name, class_name, phone, guardian, new_user_id)
+                )
+
                 db.commit()
                 flash("Student account created successfully.", "success")
                 return redirect(url_for("students"))
-            except sqlite3.IntegrityError:
+
+            except (sqlite3.IntegrityError, psycopg.IntegrityError):
                 db.rollback()
                 flash("That login username is already in use.", "error")
+
     rows = db.execute("SELECT * FROM students ORDER BY name").fetchall()
     return render_template("students.html", students=rows)
 
